@@ -409,6 +409,12 @@ class CleanLearning(BaseEstimator):
             A higher number represents a more thorough search (better expected results but longer runtimes).
 
 
+        model_kwargs :
+            Optional keyword arguments to pass into the model's ``fit()`` method. A scalar
+            ``sample_weight`` is passed through unchanged. A 1D ``sample_weight`` array of length
+            ``N`` is subset using the original training-row indices for each fold, including
+            after suspected label errors are excluded. Other fit options are passed through unchanged.
+
         For info about the **other parameters**, see the docstring of :py:meth:`CleanLearning.fit()
         <cleanlab.regression.learn.CleanLearning.fit>`.
 
@@ -566,7 +572,10 @@ class CleanLearning(BaseEstimator):
             Model predicted values of y, will be used as an extra bootstrap iteration to calculate the variance.
 
         model_kwargs :
-            Optional keyword arguments to pass into the model's ``fit()`` method in each cross-validation fold.
+            Optional keyword arguments to pass into the model's ``fit()`` method in each
+            cross-validation fold. A scalar ``sample_weight`` is passed through unchanged.
+            A 1D ``sample_weight`` array of length ``N`` is subset using the original training-row
+            indices for each fold. Other fit options are passed through unchanged.
 
         Returns
         _______
@@ -614,7 +623,10 @@ class CleanLearning(BaseEstimator):
             `predictions - y`.
 
         model_kwargs :
-            Optional keyword arguments to pass into the model's ``fit()`` method in each cross-validation fold.
+            Optional keyword arguments to pass into the model's ``fit()`` method in each
+            cross-validation fold. A scalar ``sample_weight`` is passed through unchanged.
+            A 1D ``sample_weight`` array of length ``N`` is subset using the original training-row
+            indices for each fold. Other fit options are passed through unchanged.
 
         Returns
         _______
@@ -681,6 +693,17 @@ class CleanLearning(BaseEstimator):
         if model_kwargs is None:
             model_kwargs = {}
 
+        sample_weight = model_kwargs.get("sample_weight")
+        if sample_weight is not None:
+            sample_weight = np.asarray(sample_weight)
+            if sample_weight.ndim == 0:
+                sample_weight = None  # Keep scalar weights unchanged in model_kwargs.
+            elif sample_weight.ndim != 1 or len(sample_weight) != len(y):
+                raise ValueError(
+                    "sample_weight in model_kwargs must be a scalar or a 1D array "
+                    "with the same length as y."
+                )
+
         if k < 0 or k > 1:
             raise ValueError("k must be a value between 0 and 1")
         elif k == 0:
@@ -731,7 +754,13 @@ class CleanLearning(BaseEstimator):
                 X, y, data_idx_train, data_idx_holdout
             )
 
-            model_copy.fit(X_train_cv, y_train_cv, **model_kwargs)
+            fold_model_kwargs = model_kwargs
+            if sample_weight is not None:
+                fold_model_kwargs = {
+                    **model_kwargs,
+                    "sample_weight": sample_weight[data_idx_train],
+                }
+            model_copy.fit(X_train_cv, y_train_cv, **fold_model_kwargs)
             predictions_cv = model_copy.predict(X_holdout_cv)
 
             predictions[data_idx_holdout] = predictions_cv

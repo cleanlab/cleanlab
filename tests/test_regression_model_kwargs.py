@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.kernel_ridge import KernelRidge
+from sklearn.linear_model import LinearRegression
 
 from cleanlab.regression.learn import CleanLearning
 
@@ -101,3 +102,86 @@ def test_empty_model_kwargs_preserve_legacy_uncertainty_overrides(fit_options, i
     assert legacy.epistemic_called
     assert getattr(legacy, "aleatoric_called", False) == include_aleatoric
     pd.testing.assert_frame_equal(actual, expected, rtol=1e-12, atol=1e-12)
+
+
+@pytest.fixture
+def recorded_weight_fits(monkeypatch):
+    fits = []
+    original_fit = LinearRegression.fit
+
+    def record_fit(self, X, y, sample_weight=None):
+        rows = np.asarray(X)[:, 0].astype(int)
+        fits.append((rows, np.asarray(sample_weight).copy()))
+        return original_fit(self, X, y, sample_weight=sample_weight)
+
+    monkeypatch.setattr(LinearRegression, "fit", record_fit)
+    return fits
+
+
+def _row_weight_data(kind):
+    rows = np.arange(30)
+    features = np.column_stack((rows, np.sin(rows)))
+    targets = np.cos(rows)
+    weights = (rows + 1.0) ** 2 + 0.5
+    if kind == "list":
+        supplied = weights.tolist()
+    elif kind == "series":
+        supplied = pd.Series(weights, index=np.arange(100, 130)[::-1])
+    else:
+        supplied = weights.copy()
+    return features, targets, weights, supplied
+
+
+@pytest.mark.parametrize("kind", ["array", "list", "series"])
+@pytest.mark.parametrize("method", ["get_epistemic_uncertainty", "get_aleatoric_uncertainty"])
+def test_public_uncertainty_sample_weight_rows(method, kind, recorded_weight_fits):
+    features, targets, weights, supplied = _row_weight_data(kind)
+    kwargs = {"sample_weight": supplied}
+    learner = CleanLearning(model=LinearRegression(), cv_n_folds=3, n_boot=2, seed=0)
+
+    getattr(learner, method)(features, targets, model_kwargs=kwargs)
+
+    expected_fits = 4 if method == "get_epistemic_uncertainty" else 3
+    assert len(recorded_weight_fits) == expected_fits
+    for rows, passed_weights in recorded_weight_fits:
+        assert 0 < len(rows) < len(weights)
+        np.testing.assert_array_equal(passed_weights, weights[rows])
+    assert kwargs["sample_weight"] is supplied
+    np.testing.assert_array_equal(supplied, weights)
+    if kind == "series":
+        np.testing.assert_array_equal(supplied.index, np.arange(100, 130)[::-1])
+
+
+@pytest.mark.parametrize("kind", ["array", "list", "series"])
+def test_cv_sample_weight_rows_after_label_error_exclusion(kind, recorded_weight_fits):
+    features, targets, weights, supplied = _row_weight_data(kind)
+    sorted_index = np.roll(np.arange(len(targets))[::-1], 7)
+    retained_rows = sorted_index[:-6]
+    learner = CleanLearning(model=LinearRegression(), cv_n_folds=3, n_boot=2, seed=0)
+    kwargs = {"sample_weight": supplied}
+
+    predictions = learner._get_cv_predictions(
+        features, targets, sorted_index=sorted_index, k=0.2, seed=0, model_kwargs=kwargs
+    )
+
+    assert np.isfinite(predictions).all()
+    assert len(recorded_weight_fits) == 3
+    for rows, passed_weights in recorded_weight_fits:
+        assert len(rows) == 16
+        assert set(rows).issubset(retained_rows)
+        np.testing.assert_array_equal(passed_weights, weights[rows])
+    np.testing.assert_array_equal(
+        np.unique(np.concatenate([rows for rows, _ in recorded_weight_fits])),
+        np.sort(retained_rows),
+    )
+    assert kwargs["sample_weight"] is supplied
+    np.testing.assert_array_equal(supplied, weights)
+
+
+@pytest.mark.parametrize("method", ["get_epistemic_uncertainty", "get_aleatoric_uncertainty"])
+@pytest.mark.parametrize("sample_weight", [np.ones(29), np.ones((30, 1))])
+def test_public_uncertainty_rejects_invalid_weight_shapes(method, sample_weight):
+    features, targets, _, _ = _row_weight_data("array")
+    learner = CleanLearning(model=LinearRegression(), cv_n_folds=3, n_boot=2, seed=0)
+    with pytest.raises(ValueError, match="sample_weight in model_kwargs must be a scalar or a 1D"):
+        getattr(learner, method)(features, targets, model_kwargs={"sample_weight": sample_weight})
