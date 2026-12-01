@@ -409,6 +409,12 @@ class CleanLearning(BaseEstimator):
             A higher number represents a more thorough search (better expected results but longer runtimes).
 
 
+        model_kwargs :
+            Optional keyword arguments to pass into the model's ``fit()`` method. A scalar
+            ``sample_weight`` is passed through unchanged. A 1D ``sample_weight`` array of length
+            ``N`` is subset using the original training-row indices for each fold, including
+            after suspected label errors are excluded. Other fit options are passed through unchanged.
+
         For info about the **other parameters**, see the docstring of :py:meth:`CleanLearning.fit()
         <cleanlab.regression.learn.CleanLearning.fit>`.
 
@@ -434,6 +440,9 @@ class CleanLearning(BaseEstimator):
         if model_kwargs is None:
             model_kwargs = {}
 
+        # Keep the original helper call signatures for subclasses when no fit options are needed.
+        model_kwargs_for_helpers = {"model_kwargs": model_kwargs} if model_kwargs else {}
+
         if self.verbose:
             print("Identifying label issues ...")
 
@@ -449,6 +458,7 @@ class CleanLearning(BaseEstimator):
             sorted_index=initial_sorted_index,
             coarse_search_range=coarse_search_range,
             fine_search_size=fine_search_size,
+            **model_kwargs_for_helpers,
         )
 
         # check if initial r2 score (ie. not removing anything) is the best
@@ -462,9 +472,13 @@ class CleanLearning(BaseEstimator):
         residual = predictions - y
 
         if uncertainty is None:
-            epistemic_uncertainty = self.get_epistemic_uncertainty(X, y, predictions=predictions)
+            epistemic_uncertainty = self.get_epistemic_uncertainty(
+                X, y, predictions=predictions, **model_kwargs_for_helpers
+            )
             if self.include_aleatoric_uncertainty:
-                aleatoric_uncertainty = self.get_aleatoric_uncertainty(X, residual)
+                aleatoric_uncertainty = self.get_aleatoric_uncertainty(
+                    X, residual, **model_kwargs_for_helpers
+                )
             else:
                 aleatoric_uncertainty = 0
             uncertainty = epistemic_uncertainty + aleatoric_uncertainty
@@ -539,6 +553,8 @@ class CleanLearning(BaseEstimator):
         X: np.ndarray,
         y: np.ndarray,
         predictions: Optional[np.ndarray] = None,
+        *,
+        model_kwargs: Optional[dict] = None,
     ) -> np.ndarray:
         """
         Compute the epistemic uncertainty of the regression model for each example. This uncertainty is estimated using the bootstrapped
@@ -555,6 +571,12 @@ class CleanLearning(BaseEstimator):
         predictions :
             Model predicted values of y, will be used as an extra bootstrap iteration to calculate the variance.
 
+        model_kwargs :
+            Optional keyword arguments to pass into the model's ``fit()`` method in each
+            cross-validation fold. A scalar ``sample_weight`` is passed through unchanged.
+            A 1D ``sample_weight`` array of length ``N`` is subset using the original training-row
+            indices for each fold. Other fit options are passed through unchanged.
+
         Returns
         _______
         epistemic_uncertainty : np.ndarray
@@ -567,7 +589,9 @@ class CleanLearning(BaseEstimator):
         else:
             bootstrap_predictions = np.zeros(shape=(len(y), self.n_boot))
             for i in range(self.n_boot):
-                bootstrap_predictions[:, i] = self._get_cv_predictions(X, y, cv_n_folds=2)
+                bootstrap_predictions[:, i] = self._get_cv_predictions(
+                    X, y, cv_n_folds=2, model_kwargs=model_kwargs
+                )
 
             # add a set of predictions from model that was already trained
             if predictions is not None:
@@ -582,6 +606,8 @@ class CleanLearning(BaseEstimator):
         self,
         X: np.ndarray,
         residual: np.ndarray,
+        *,
+        model_kwargs: Optional[dict] = None,
     ) -> float:
         """
         Compute the aleatoric uncertainty of the data. This uncertainty is estimated by predicting the standard deviation
@@ -596,13 +622,19 @@ class CleanLearning(BaseEstimator):
             The difference between the given value and the model predicted value of each examples, ie.
             `predictions - y`.
 
+        model_kwargs :
+            Optional keyword arguments to pass into the model's ``fit()`` method in each
+            cross-validation fold. A scalar ``sample_weight`` is passed through unchanged.
+            A 1D ``sample_weight`` array of length ``N`` is subset using the original training-row
+            indices for each fold. Other fit options are passed through unchanged.
+
         Returns
         _______
         aleatoric_uncertainty : float
             The overall estimated aleatoric uncertainty for this dataset.
         """
         X, residual = assert_valid_regression_inputs(X, residual)
-        residual_predictions = self._get_cv_predictions(X, residual)
+        residual_predictions = self._get_cv_predictions(X, residual, model_kwargs=model_kwargs)
         return np.sqrt(np.var(residual_predictions))
 
     def save_space(self):
@@ -661,6 +693,17 @@ class CleanLearning(BaseEstimator):
         if model_kwargs is None:
             model_kwargs = {}
 
+        sample_weight = model_kwargs.get("sample_weight")
+        if sample_weight is not None:
+            sample_weight = np.asarray(sample_weight)
+            if sample_weight.ndim == 0:
+                sample_weight = None  # Keep scalar weights unchanged in model_kwargs.
+            elif sample_weight.ndim != 1 or len(sample_weight) != len(y):
+                raise ValueError(
+                    "sample_weight in model_kwargs must be a scalar or a 1D array "
+                    "with the same length as y."
+                )
+
         if k < 0 or k > 1:
             raise ValueError("k must be a value between 0 and 1")
         elif k == 0:
@@ -711,7 +754,13 @@ class CleanLearning(BaseEstimator):
                 X, y, data_idx_train, data_idx_holdout
             )
 
-            model_copy.fit(X_train_cv, y_train_cv, **model_kwargs)
+            fold_model_kwargs = model_kwargs
+            if sample_weight is not None:
+                fold_model_kwargs = {
+                    **model_kwargs,
+                    "sample_weight": sample_weight[data_idx_train],
+                }
+            model_copy.fit(X_train_cv, y_train_cv, **fold_model_kwargs)
             predictions_cv = model_copy.predict(X_holdout_cv)
 
             predictions[data_idx_holdout] = predictions_cv
@@ -732,6 +781,7 @@ class CleanLearning(BaseEstimator):
         sorted_index: np.ndarray,
         coarse_search_range: list = [0.01, 0.05, 0.1, 0.15, 0.2],
         fine_search_size: int = 3,
+        model_kwargs: Optional[dict] = None,
     ) -> Tuple[float, float]:
         """
         Helper method that conducts a coarse and fine grained grid search to determine the best value
@@ -755,6 +805,7 @@ class CleanLearning(BaseEstimator):
                 y=y,
                 sorted_index=sorted_index,
                 k=curr_k,
+                model_kwargs=model_kwargs,
             )
             best_r2 = r2_score(y, predictions)
             best_k = coarse_search_range[0]
@@ -774,6 +825,7 @@ class CleanLearning(BaseEstimator):
                         y=y,
                         sorted_index=sorted_index,
                         k=curr_k,
+                        model_kwargs=model_kwargs,
                     )
                     r2_coarse[i] = r2_score(y, predictions)
 
@@ -821,6 +873,7 @@ class CleanLearning(BaseEstimator):
                             y=y,
                             sorted_index=sorted_index,
                             k=curr_k,
+                            model_kwargs=model_kwargs,
                         )
                         r2_fine[i] = r2_score(y, predictions)
 
