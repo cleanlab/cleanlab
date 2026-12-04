@@ -155,19 +155,23 @@ def get_label_quality_scores_per_class(
 
     Returns
     -------
-    label_quality_scores : list(np.ndarray)
-      A list containing K arrays, each of shape (N,). Here K is the number of classes in the dataset and N is the number of examples.
-      ``label_quality_scores[k][i]`` is a score between 0 and 1 quantifying how likely the annotation for class ``k`` is correct for example ``i``.
+    label_quality_scores : np.ndarray
+      An array of shape ``(N, K)``. Entry ``[i, k]`` scores the annotation of class
+      ``k`` for example ``i``, including when the class is absent from its labels.
+      Lower values indicate annotations that warrant closer inspection.
 
     Examples
     --------
-    >>> from cleanlab.multilabel_classification import get_label_quality_scores
+    >>> from cleanlab.multilabel_classification.rank import get_label_quality_scores_per_class
     >>> import numpy as np
-    >>> labels = [[1], [0,2]]
+    >>> labels = [[1], [0, 2]]
     >>> pred_probs = np.array([[0.1, 0.9, 0.1], [0.4, 0.1, 0.9]])
-    >>> scores = get_label_quality_scores(labels, pred_probs)
+    >>> scores = get_label_quality_scores_per_class(labels, pred_probs)
     >>> scores
-    array([0.9, 0.5])
+    array([[0.9, 0.9, 0.9],
+           [0.4, 0.9, 0.9]])
+    >>> np.unravel_index(scores.argmin(), scores.shape) == (1, 0)
+    True
     """
     binary_labels = _labels_to_binary(labels, pred_probs)
     scorer, base_scorer_kwargs = _create_multilabel_scorer(
