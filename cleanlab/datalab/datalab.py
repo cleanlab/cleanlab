@@ -248,6 +248,9 @@ class Datalab:
             which is responsible for detecting the particular issue type.
 
             .. seealso::
+                :doc:`Issue Types guide </cleanlab/datalab/guide/index>`
+                for possible values of this argument.
+
                 :py:class:`IssueManager <cleanlab.datalab.internal.issue_manager.issue_manager.IssueManager>`
 
         Examples
