@@ -18,6 +18,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_predict
 from tempfile import mkdtemp
 import os.path as path
+import multiprocessing
+import platform
+import sys
 
 
 def make_data(
@@ -1429,3 +1432,58 @@ def test_compute_confident_joint_empty_arrays_edge_case():
 
     expected = np.array([[1, 0], [0, 1]])
     assert np.array_equal(confident_joint, expected)
+
+
+def test_resolve_n_jobs_keeps_explicit_values():
+    assert filter._resolve_n_jobs(1) == 1
+    assert filter._resolve_n_jobs(2) == 2
+    with pytest.raises(AssertionError):
+        filter._resolve_n_jobs(0)
+
+
+def test_resolve_n_jobs_defaults_to_one_when_workers_reimport_main(monkeypatch):
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: None)
+    assert filter._resolve_n_jobs(None) == 1
+
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    assert filter._resolve_n_jobs(None) == 1
+
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: "spawn")
+    assert filter._resolve_n_jobs(None) == 1
+
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: "forkserver")
+    assert filter._resolve_n_jobs(None) == 1
+
+
+def test_resolve_n_jobs_uses_cores_when_workers_fork(monkeypatch):
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: "fork")
+    n_jobs = filter._resolve_n_jobs(None)
+    assert isinstance(n_jobs, int)
+    assert n_jobs >= 1
+
+
+def test_resolve_n_jobs_defaults_to_one_on_linux_3_14_before_start_method(monkeypatch):
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: None)
+    monkeypatch.setattr(sys, "version_info", (3, 14, 0, "final", 0))
+    assert filter._resolve_n_jobs(None) == 1
+
+
+def test_find_label_issues_default_n_jobs_matches_serial_on_macos(monkeypatch):
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(multiprocessing, "get_start_method", lambda allow_none=True: "spawn")
+    labels = np.array([0, 0, 1, 1])
+    pred_probs = np.array(
+        [
+            [0.8, 0.2],
+            [0.7, 0.3],
+            [0.1, 0.9],
+            [0.3, 0.7],
+        ]
+    )
+    default_issues = filter.find_label_issues(labels, pred_probs)
+    serial_issues = filter.find_label_issues(labels, pred_probs, n_jobs=1)
+    assert np.array_equal(default_issues, serial_issues)
