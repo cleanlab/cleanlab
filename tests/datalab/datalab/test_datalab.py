@@ -806,46 +806,30 @@ def test_near_duplicates_reuses_knn_graph():
     # Run 1: only near_duplicate
     lab = Datalab(data=data, label_name="labels")
     find_issues_kwargs = {"issue_types": {"near_duplicate": {"k": k}}}
-    time_only_near_duplicates = timeit.timeit(
-        lambda: lab.find_issues(features=features, **find_issues_kwargs),
-        number=1,
-    )
+    lab.find_issues(features=features, **find_issues_kwargs)
     check_lab_dtypes(lab)
+    graph_after_near_duplicate = lab.get_info("statistics").get("weighted_knn_graph")
+    assert graph_after_near_duplicate is not None
 
-    # Run 2: near_duplicate and outlier with same k
+    # Run 2: near_duplicate and outlier. Outliers request more neighbors, so a new graph is built.
     lab = Datalab(data=data, label_name="labels")
-    # Outliers need more neighbors, so this should be slower, so the graph will be computed twice
     find_issues_kwargs = {
         "issue_types": {"near_duplicate": {"k": k}, "outlier": {"k": 2 * k}},
     }
-    time_near_duplicates_and_outlier = timeit.timeit(
-        lambda: lab.find_issues(features=features, **find_issues_kwargs),
-        number=1,
-    )
+    lab.find_issues(features=features, **find_issues_kwargs)
     check_lab_dtypes(lab)
+    graph_after_both = lab.get_info("statistics").get("weighted_knn_graph")
+    assert graph_after_both is not None
 
-    # Run 3: Same Datalab instance with same issues, but in different order
+    # Run 3: same Datalab instance, issues in a different order. Reuse the cached graph object
+    # instead of asserting wall-clock times, which is flaky on CI.
     find_issues_kwargs = {
         "issue_types": {"outlier": {"k": 2 * k}, "near_duplicate": {"k": k}},
     }
-    time_outliers_before_near_duplicates = timeit.timeit(
-        lambda: lab.find_issues(features=features, **find_issues_kwargs),
-        number=1,
-    )
-
+    lab.find_issues(features=features, **find_issues_kwargs)
     check_lab_dtypes(lab)
-
-    # Run 2 does an extra check, so it should be slower
-    assert time_only_near_duplicates < time_near_duplicates_and_outlier, (
-        "Run 2 should be slower because it does an extra check "
-        "for outliers, which requires a KNN graph."
-    )
-
-    # Run 3 should be faster because it reuses the KNN graph from Run 2
-    # in both issue checks
-    assert (
-        time_outliers_before_near_duplicates < time_near_duplicates_and_outlier
-    ), "KNN graph reuse should make this run of find_issues faster."
+    graph_after_reuse = lab.get_info("statistics").get("weighted_knn_graph")
+    assert graph_after_reuse is graph_after_both, "KNN graph reuse should keep the cached graph."
 
 
 def pred_probs_from_features(features):
