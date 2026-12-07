@@ -126,9 +126,10 @@ def display_issues(
 
         # Handle the different possible types of axes
         if output_plots == 1:
-            axes_list = [cast(Axes, axes)]
+            axes_list: List[Axes] = [cast(Axes, axes)]
         else:
-            axes_list = cast(List[Axes], axes) if isinstance(axes, np.ndarray) else [axes]
+            assert axes is not None
+            axes_list = list(axes) if isinstance(axes, np.ndarray) else [cast(Axes, axes)]
 
         # First image - Given truth labels
         if labels is not None and plot_index < len(axes_list):

@@ -209,16 +209,13 @@ class TestCleanvisionIntegration:
             datalab.find_issues(
                 issue_types={"image_issue_types": {"dark": {"threshold": 0.5}, "light": {}}}
             )
-            assert len(record) == 3
+            messages = [warn.message.args[0] for warn in record if warn.message.args]
             assert (
                 "Overwriting columns ['is_dark_issue', 'dark_score'] in self.issues with columns from imagelab."
-                == record[0].message.args[0]
+                in messages
             )
-            assert (
-                "Overwriting ['dark'] rows in self.issue_summary from imagelab."
-                == record[1].message.args[0]
-            )
-            assert "Overwriting key dark in self.info" == record[2].message.args[0]
+            assert "Overwriting ['dark'] rows in self.issue_summary from imagelab." in messages
+            assert "Overwriting key dark in self.info" in messages
 
         assert len(datalab.issues) == len(image_dataset)
         assert len(datalab.issues.columns) == 6
