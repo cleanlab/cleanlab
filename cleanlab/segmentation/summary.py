@@ -124,12 +124,8 @@ def display_issues(
         _, axes = plt.subplots(1, output_plots, figsize=(5 * output_plots, 5))
         plot_index = 0
 
-        # Handle the different possible types of axes
-        if output_plots == 1:
-            axes_list: List[Axes] = [cast(Axes, axes)]
-        else:
-            assert axes is not None
-            axes_list = list(axes) if isinstance(axes, np.ndarray) else [cast(Axes, axes)]
+        # plt.subplots returns a single Axes when output_plots == 1, otherwise an array.
+        axes_list: List[Axes] = [cast(Axes, ax) for ax in np.atleast_1d(axes)]
 
         # First image - Given truth labels
         if labels is not None and plot_index < len(axes_list):
