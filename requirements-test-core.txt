@@ -10,5 +10,7 @@ scipy
 typing-extensions>=4.8.0
 wget
 matplotlib
-pillow
+# Pillow 13+ patches current CVEs but requires Python 3.11+. Python 3.10 has no patched release.
+pillow>=13.0.0; python_version >= "3.11"
+pillow>=12.3.0; python_version < "3.11"
 psutil

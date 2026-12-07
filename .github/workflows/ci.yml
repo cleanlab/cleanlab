@@ -36,6 +36,8 @@ jobs:
       - name: Install core test dependencies
         run: pip install --no-cache-dir -r requirements-test-core.txt
       - name: Audit dependencies for vulnerabilities
+        # Pillow has no patched 12.x release for Python 3.10 (3.10 is EOL; Pillow 13 needs 3.11+).
+        if: matrix.python != '3.10'
         uses: pypa/gh-action-pip-audit@v1.1.0
         with:
           inputs: requirements-test-core.txt
@@ -72,6 +74,8 @@ jobs:
       - name: Install ML framework dependencies
         run: pip install --no-cache-dir -r requirements-dev.txt
       - name: Audit dependencies for vulnerabilities
+        # Pillow has no patched 12.x release for Python 3.10 (3.10 is EOL; Pillow 13 needs 3.11+).
+        if: matrix.python != '3.10'
         uses: pypa/gh-action-pip-audit@v1.1.0
         with:
           inputs: requirements-dev.txt

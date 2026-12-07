@@ -124,20 +124,19 @@ def display_issues(
         _, axes = plt.subplots(1, output_plots, figsize=(5 * output_plots, 5))
         plot_index = 0
 
-        # Handle the different possible types of axes
-        if output_plots == 1:
-            axes_list = [cast(Axes, axes)]
-        else:
-            axes_list = cast(List[Axes], axes) if isinstance(axes, np.ndarray) else [axes]
+        # plt.subplots returns a single Axes when output_plots == 1, otherwise an array.
+        axes_list: List[Axes] = [cast(Axes, ax) for ax in np.atleast_1d(axes)]
 
         # First image - Given truth labels
         if labels is not None and plot_index < len(axes_list):
+            assert cmap is not None
             axes_list[plot_index].imshow(cmap[labels[i]])
             axes_list[plot_index].set_title("Given Labels")
             plot_index += 1
 
         # Second image - Argmaxed pred_probs
         if pred_probs is not None and plot_index < len(axes_list):
+            assert cmap is not None
             axes_list[plot_index].imshow(cmap[np.argmax(pred_probs[i], axis=0)])
             axes_list[plot_index].set_title("Argmaxed Prediction Probabilities")
             plot_index += 1
