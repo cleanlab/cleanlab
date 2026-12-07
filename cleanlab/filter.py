@@ -54,6 +54,53 @@ pred_probs_by_class: Dict[int, np.ndarray]
 prune_count_matrix_cols: Dict[int, np.ndarray]
 
 
+def _multiprocessing_reimports_main() -> bool:
+    """Whether ``multiprocessing.Pool`` workers re-import ``__main__``.
+
+    The ``spawn`` and ``forkserver`` start methods re-run the caller's module in
+    each worker. Scripts that call :func:`find_label_issues` at module level
+    then recurse until they crash. That is the default on macOS and Windows, and
+    on Linux starting with Python 3.14. See GitHub issue #159.
+    """
+    try:
+        method = multiprocessing.get_start_method(allow_none=True)
+    except (RuntimeError, ValueError):  # pragma: no cover
+        method = None
+    if method is None:
+        if platform.system() != "Linux":
+            return True
+        return sys.version_info >= (3, 14)
+    return method != "fork"
+
+
+def _resolve_n_jobs(n_jobs: Optional[int], *, big_dataset: bool = False) -> int:
+    """Resolve ``n_jobs`` for :func:`find_label_issues`.
+
+    ``None`` uses all physical (or logical) cores when workers are forked, and
+    defaults to ``1`` when workers would re-import ``__main__``.
+    """
+    if n_jobs is not None:
+        assert n_jobs >= 1
+        return n_jobs
+    if _multiprocessing_reimports_main():
+        return 1
+    if psutil_exists:
+        n_jobs = psutil.cpu_count(logical=False)  # physical cores
+    elif big_dataset:
+        print(
+            "To default `n_jobs` to the number of physical cores for multiprocessing in find_label_issues(), please: `pip install psutil`.\n"
+            "Note: You can safely ignore this message. `n_jobs` only affects runtimes, results will be the same no matter its value.\n"
+            "Since psutil is not installed, `n_jobs` was set to the number of logical cores by default.\n"
+            "Disable this message by either installing psutil or specifying the `n_jobs` argument."
+        )  # pragma: no cover
+    if not n_jobs:
+        # either psutil does not exist
+        # or psutil can return None when physical cores cannot be determined
+        # switch to logical cores
+        n_jobs = multiprocessing.cpu_count()
+    return n_jobs
+
+
 def find_label_issues(
     labels: LabelLike,
     pred_probs: np.ndarray,
@@ -172,9 +219,12 @@ def find_label_issues(
 
     n_jobs : optional
       Number of processing threads used by multiprocessing. Default ``None``
-      sets to the number of cores on your CPU (physical cores if you have ``psutil`` package installed, otherwise logical cores).
+      sets to the number of cores on your CPU on Linux when multiprocessing uses ``fork``
+      (physical cores if you have ``psutil`` package installed, otherwise logical cores).
+      On macOS, Windows, and Python 3.14+ (where workers re-import ``__main__``), ``None``
+      defaults to ``1`` so scripts do not crash. Pass a value greater than 1 to opt in
+      after wrapping your code with ``if __name__ == "__main__"``.
       Set this to 1 to *disable* parallel processing (if its causing issues).
-      Windows users may see a speed-up with ``n_jobs=1``.
 
     verbose : optional
       If ``True``, prints when multiprocessing happens.
@@ -257,30 +307,11 @@ def find_label_issues(
     # Boolean set to true if dataset is large
     big_dataset = K * len(labels) > 1e8
 
-    # Set-up number of multiprocessing threads
-    # On Windows/macOS, when multi_label is True, multiprocessing is much slower
-    # even for faily large input arrays, so we default to n_jobs=1 in this case
+    # Set-up number of multiprocessing threads.
+    # On macOS/Windows (and Linux with a non-fork start method), default to n_jobs=1
+    # so scripts that call this at module level do not crash. See issue #159.
     os_name = platform.system()
-    if n_jobs is None:
-        if multi_label and os_name != "Linux":
-            n_jobs = 1
-        else:
-            if psutil_exists:
-                n_jobs = psutil.cpu_count(logical=False)  # physical cores
-            elif big_dataset:
-                print(
-                    "To default `n_jobs` to the number of physical cores for multiprocessing in find_label_issues(), please: `pip install psutil`.\n"
-                    "Note: You can safely ignore this message. `n_jobs` only affects runtimes, results will be the same no matter its value.\n"
-                    "Since psutil is not installed, `n_jobs` was set to the number of logical cores by default.\n"
-                    "Disable this message by either installing psutil or specifying the `n_jobs` argument."
-                )  # pragma: no cover
-            if not n_jobs:
-                # either psutil does not exist
-                # or psutil can return None when physical cores cannot be determined
-                # switch to logical cores
-                n_jobs = multiprocessing.cpu_count()
-    else:
-        assert n_jobs >= 1
+    n_jobs = _resolve_n_jobs(n_jobs, big_dataset=big_dataset)
 
     if multi_label:
         if not isinstance(labels, list):
