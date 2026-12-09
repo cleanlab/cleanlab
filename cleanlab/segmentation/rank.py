@@ -174,16 +174,16 @@ def issues_from_scores(
     """
 
     if image_scores is None:
-        raise ValueError("pixel_scores must be provided")
-    if threshold < 0 or threshold > 1 or threshold is None:
+        raise ValueError("image_scores must be provided")
+    if threshold is None or threshold < 0 or threshold > 1:
         raise ValueError("threshold must be between 0 and 1")
 
     if pixel_scores is not None:
         return pixel_scores < threshold
 
     ranking = np.argsort(image_scores)
-    cutoff = np.searchsorted(image_scores[ranking], threshold)
-    return ranking[: cutoff + 1]
+    cutoff = int(np.searchsorted(image_scores[ranking], threshold, side="left"))
+    return ranking[:cutoff]
 
 
 def _get_label_quality_per_image(pixel_scores, method=None, temperature=0.1):
