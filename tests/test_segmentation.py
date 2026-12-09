@@ -322,7 +322,35 @@ def test_issues_from_scores_sorting():
     # Test if function correctly sorts image_scores
     image_scores_softmin, _ = get_label_quality_scores(labels, pred_probs, method="softmin")
     issues_from_score_result = issues_from_scores(image_scores_softmin, None, threshold=0.5)
-    assert np.all(np.sort(image_scores_softmin) == image_scores_softmin[issues_from_score_result])
+    returned_scores = image_scores_softmin[issues_from_score_result]
+    assert np.all(returned_scores < 0.5)
+    assert np.all(returned_scores[:-1] <= returned_scores[1:])
+
+
+def test_issues_from_scores_image_only_threshold_boundaries():
+    """Image-only mode must match pixel-score mode: flag scores strictly below threshold.
+
+    The old cutoff used ranking[:searchsorted(...) + 1], which returned a false positive
+    whenever every score was at or above the threshold (and included the first score
+    that was not actually below it).
+    """
+    scores = np.array([0.5, 0.6, 0.9])
+    np.testing.assert_array_equal(
+        issues_from_scores(scores, threshold=0.1), np.array([], dtype=int)
+    )
+
+    scores = np.array([0.01, 0.02, 0.03])
+    np.testing.assert_array_equal(issues_from_scores(scores, threshold=0.1), np.array([0, 1, 2]))
+
+    np.testing.assert_array_equal(
+        issues_from_scores(np.array([]), threshold=0.1), np.array([], dtype=int)
+    )
+
+    scores = np.array([0.1, 0.3, 0.6, 0.2, 0.05, 0.9, 0.8, 0.0125, 0.5, 0.6])
+    np.testing.assert_array_equal(issues_from_scores(scores, threshold=0.1), np.array([7, 4]))
+
+    scores = np.array([0.2, 0.05, 0.1])
+    np.testing.assert_array_equal(issues_from_scores(scores, threshold=0.1), np.array([1]))
 
 
 def test__get_label_quality_per_image():
