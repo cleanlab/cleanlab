@@ -283,6 +283,36 @@ def test_issues_from_scores(label_quality_scores):
     assert issues_without[0] == 1
 
 
+def test_issues_from_scores_sentence_only_threshold_boundaries():
+    """Sentence-only mode must not IndexError when every score is below threshold.
+
+    Python evaluates `and` left-to-right, so the old loop indexed
+    `sentence_scores[ranking[cutoff]]` before `cutoff < len(ranking)`.
+    """
+    all_below = np.array([0.01, 0.02, 0.03])
+    np.testing.assert_array_equal(issues_from_scores(all_below, threshold=0.1), np.array([0, 1, 2]))
+
+    single_below = np.array([0.01])
+    np.testing.assert_array_equal(issues_from_scores(single_below, threshold=0.1), np.array([0]))
+
+    np.testing.assert_array_equal(
+        issues_from_scores(np.array([]), threshold=0.1), np.array([], dtype=int)
+    )
+    np.testing.assert_array_equal(issues_from_scores([], threshold=0.1), np.array([], dtype=int))
+
+    none_below = np.array([0.5, 0.6, 0.9])
+    np.testing.assert_array_equal(
+        issues_from_scores(none_below, threshold=0.1), np.array([], dtype=int)
+    )
+
+    # Public docstring example: scores strictly below default threshold 0.1
+    docstring_scores = np.array([0.1, 0.3, 0.6, 0.2, 0.05, 0.9, 0.8, 0.0125, 0.5, 0.6])
+    np.testing.assert_array_equal(issues_from_scores(docstring_scores), np.array([7, 4]))
+
+    series_input = pd.Series([0.02, 0.01, 0.5], index=[10, 20, 30])
+    np.testing.assert_array_equal(issues_from_scores(series_input, threshold=0.1), np.array([1, 0]))
+
+
 def test_display_issues():
     display_issues(issues, words)
     display_issues(issues, tokens=words, labels=labels)
