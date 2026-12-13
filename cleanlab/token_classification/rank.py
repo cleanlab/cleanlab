@@ -221,10 +221,9 @@ def issues_from_scores(
         return issues
 
     else:
-        ranking = np.argsort(sentence_scores)
-        cutoff = 0
-        while sentence_scores[ranking[cutoff]] < threshold and cutoff < len(ranking):
-            cutoff += 1
+        scores = np.asarray(sentence_scores)
+        ranking = np.argsort(scores)
+        cutoff = int(np.searchsorted(scores[ranking], threshold, side="left"))
         return ranking[:cutoff]
 
 
