@@ -71,6 +71,8 @@ def test_process_token():
     test_cases = [
         ("Cleanlab", [("C", "a")], "aleanlab"),
         ("Cleanlab", [("C", "a"), ("a", "C")], "aleCnlCb"),
+        ("Cleanlab", [], "Cleanlab"),
+        ("##hello", [("#", "X"), ("##", "Y")], "Yhello"),
     ]
     for token, replacements, expected in test_cases:
         processed = process_token(token, replacements)
@@ -125,6 +127,11 @@ def test_merge_probs_with_normalization():
     merged_probs = merge_probs(pred_probs[2], norm_maps)
     expected = np.array([[1.0, 0.0]])
     assert np.allclose(expected, merged_probs)
+
+    # All probability mass on ignored classes must not produce NaNs.
+    all_ignored_probs = np.array([[1.0, 0.0, 0.0], [0.2, 0.4, 0.4]])
+    merged_zero_row = merge_probs(all_ignored_probs, [-1, 0, 1])
+    assert np.allclose(merged_zero_row, np.array([[0.0, 0.0], [0.5, 0.5]]))
 
 
 # Color boundaries
@@ -207,6 +214,17 @@ def test_color_sentence(monkeypatch: pytest.MonkeyPatch, sentence, word, expecte
 def test_replace_sentence(sentence, word, expected):
     new_sentence = _replace_sentence(sentence, word, "[EXPECTED]")
     assert new_sentence == expected
+
+
+def test_replace_and_color_sentence_with_backslashes(monkeypatch: pytest.MonkeyPatch):
+    import os
+
+    monkeypatch.setattr(os, "isatty", lambda fd: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.fileno", lambda: 1)
+
+    assert _replace_sentence("replace foo here", "foo", r"\1\n") == r"replace \1\n here"
+    assert color_sentence(r"path a\1 end", r"a\1") == f"path {C_L}a\\1{C_R} end"
 
 
 issues = find_label_issues(labels, pred_probs)

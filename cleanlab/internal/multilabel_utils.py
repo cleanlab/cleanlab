@@ -16,7 +16,10 @@ def _is_multilabel(y: np.ndarray) -> bool:
     """
     if not (isinstance(y, np.ndarray) and y.ndim == 2 and y.shape[1] > 1):
         return False
-    return np.array_equal(np.unique(y), [0, 1])
+    if not (np.issubdtype(y.dtype, np.number) or y.dtype == np.bool_):
+        return False
+    unique_vals = np.unique(y)
+    return bool(unique_vals.size > 0 and np.all(np.isin(unique_vals, [0, 1])))
 
 
 def stack_complement(pred_prob_slice: np.ndarray) -> np.ndarray:
