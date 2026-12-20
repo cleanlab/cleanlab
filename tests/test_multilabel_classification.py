@@ -527,6 +527,20 @@ def test_is_multilabel_is_false(input):
     assert not ml_scorer._is_multilabel(input)
 
 
+@pytest.mark.parametrize(
+    "indicator",
+    [
+        np.zeros((4, 3), dtype=int),
+        np.ones((4, 3), dtype=int),
+        np.zeros((3, 2), dtype=bool),
+        np.ones((3, 2), dtype=bool),
+    ],
+    ids=["all_zeros_int", "all_ones_int", "all_false_bool", "all_true_bool"],
+)
+def test_is_multilabel_uniform_indicator_matrices(indicator):
+    assert ml_scorer._is_multilabel(indicator)
+
+
 def test_stack_complement():
     # Toy example
     pred_probs_class = np.array([0.1, 0.9, 0.3, 0.8])

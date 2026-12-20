@@ -124,7 +124,11 @@ def process_token(token: str, replace: List[Tuple[str, str]] = [("#", "")]) -> s
     >>> process_token("Cleanlab", replace)
     'aleCnlCb'
     """
-    replace_dict = {re.escape(k): v for (k, v) in replace}
+    if not replace:
+        return token
+    replace_dict = {
+        re.escape(k): v for (k, v) in sorted(replace, key=lambda kv: len(kv[0]), reverse=True)
+    }
     pattern = "|".join(replace_dict.keys())
     compiled_pattern = re.compile(pattern)
     replacement = lambda match: replace_dict[re.escape(match.group(0))]
@@ -205,8 +209,13 @@ def merge_probs(
         if maps[i] >= 0:
             probs_merged[:, maps[i]] += probs[:, i]
     if -1 in maps:
-        row_sums = probs_merged.sum(axis=1)
-        probs_merged /= row_sums[:, np.newaxis]
+        row_sums = probs_merged.sum(axis=1, keepdims=True)
+        probs_merged = np.divide(
+            probs_merged,
+            row_sums,
+            out=np.zeros_like(probs_merged),
+            where=row_sums > 0,
+        )
     return probs_merged
 
 
@@ -268,7 +277,7 @@ def _replace_sentence(sentence: str, word: str, new_word: str) -> str:
     """
 
     new_sentence, number_of_substitions = re.subn(
-        r"\b{}\b".format(re.escape(word)), new_word, sentence
+        r"\b{}\b".format(re.escape(word)), lambda _: new_word, sentence
     )
     if number_of_substitions == 0:
         # Use basic string manipulation if regex fails
