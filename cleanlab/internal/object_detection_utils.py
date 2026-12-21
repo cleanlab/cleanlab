@@ -26,7 +26,7 @@ def softmin1d(scores: np.ndarray, temperature: float = 0.99, axis: int = 0) -> f
     """Returns softmin of passed in scores."""
     scores = np.array(scores)
     softmax_scores = softmax(x=-1 * scores, temperature=temperature, axis=axis, shift=True)
-    return np.dot(softmax_scores, scores)
+    return np.sum(softmax_scores * scores, axis=axis)
 
 
 def calculate_bounding_box_areas(rectangle_coordinates):

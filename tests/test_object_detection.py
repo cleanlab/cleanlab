@@ -316,6 +316,11 @@ def test_softmin1d():
     small_val = 0.004
     assert softmin1d([small_val]) == small_val
 
+    scores_2d = np.array([[0.2, 0.8, 0.5], [0.4, 0.6, 0.3]])
+    row_softmin = softmin1d(scores_2d, axis=1)
+    assert row_softmin.shape == (2,)
+    assert np.allclose(row_softmin, [softmin1d(scores_2d[0]), softmin1d(scores_2d[1])])
+
 
 def test_softmax():
     small_val = 0.004
