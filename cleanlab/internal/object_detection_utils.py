@@ -57,6 +57,8 @@ def assert_valid_inputs(
         raise ValueError(
             f"labels and predictions length needs to match. len(labels) == {len(labels)} while len(predictions) == {len(predictions)}."
         )
+    if len(labels) == 0:
+        raise ValueError("labels and predictions cannot be empty.")
     # Typecheck labels and predictions
     if not isinstance(labels[0], dict):
         raise ValueError(
@@ -67,7 +69,7 @@ def assert_valid_inputs(
         raise ValueError(
             f"Prediction has to be a list or np.ndarray. Instead it is type {type(predictions[0])}."
         )
-    if not predictions[0][0].shape[1] == 5:
+    if len(predictions[0]) > 0 and not predictions[0][0].shape[1] == 5:
         raise ValueError(
             f"Prediction values have to be of format [x1,y1,x2,y2,pred_prob]. Please refer to the documentation for predicted probabilities under object_detection.rank.get_label_quality_scores for details"
         )
@@ -81,9 +83,9 @@ def assert_valid_inputs(
             """
         )
 
-    if threshold is not None and threshold > 1.0:
+    if threshold is not None and (threshold < 0.0 or threshold > 1.0):
         raise ValueError(
             f"""
-            Threshold is a cutoff of predicted probabilities and therefore should be <= 1.
+            Threshold is a cutoff of predicted probabilities and therefore should be between 0 and 1.
             """
         )
