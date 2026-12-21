@@ -2,7 +2,7 @@
 Helper functions used internally for object detection tasks.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 
 import numpy as np
@@ -22,11 +22,30 @@ def bbox_xyxy_to_xywh(bbox: List[float]) -> Optional[List[float]]:
         return None
 
 
-def softmin1d(scores: np.ndarray, temperature: float = 0.99, axis: int = 0) -> float:
-    """Returns softmin of passed in scores."""
+def softmin1d(
+    scores: np.ndarray, temperature: float = 0.99, axis: int = 0
+) -> Union[np.floating, np.ndarray]:
+    """Compute a weighted average using the softmax of the negated scores.
+
+    Parameters
+    ----------
+    scores : np.ndarray
+        Scores to aggregate.
+
+    temperature : float
+        Lower positive temperatures give more weight to smaller scores.
+
+    axis : int
+        Dimension along which to normalize the weights and average the scores.
+
+    Returns
+    -------
+    np.floating or np.ndarray
+        A scalar for one-dimensional input, otherwise an array with the selected axis removed.
+    """
     scores = np.array(scores)
     softmax_scores = softmax(x=-1 * scores, temperature=temperature, axis=axis, shift=True)
-    return np.dot(softmax_scores, scores)
+    return np.sum(softmax_scores * scores, axis=axis)
 
 
 def calculate_bounding_box_areas(rectangle_coordinates):

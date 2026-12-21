@@ -317,6 +317,51 @@ def test_softmin1d():
     assert softmin1d([small_val]) == small_val
 
 
+def _softmin_reference(scores, temperature=0.99):
+    weights = softmax(-scores, temperature=temperature, shift=True)
+    return np.dot(weights, scores)
+
+
+@pytest.mark.parametrize("scores", [np.array([0.004]), np.array([0.2, 0.8, 0.5])])
+@pytest.mark.parametrize("kwargs", [{}, {"axis": 0}, {"axis": -1, "temperature": 0.2}])
+def test_softmin1d_scalar(scores, kwargs):
+    result = softmin1d(scores, **kwargs)
+    assert np.isscalar(result)
+    np.testing.assert_allclose(result, _softmin_reference(scores, kwargs.get("temperature", 0.99)))
+
+
+@pytest.mark.parametrize(
+    "scores, axis",
+    [
+        (np.array([[0.2, 0.8], [0.4, 0.6]]), 0),
+        (np.array([[0.2, 0.8], [0.4, 0.6]]), 1),
+        (np.array([[0.2, 0.8, 0.5], [0.4, 0.6, 0.3]]), 0),
+        (np.array([[0.2, 0.8, 0.5], [0.4, 0.6, 0.3]]), 1),
+        (np.array([[0.2, 0.8, 0.5], [0.4, 0.6, 0.3]]), -1),
+        (np.arange(24).reshape(2, 3, 4), 1),
+        (np.arange(24).reshape(2, 3, 4), -1),
+        (np.array([[0.2, 0.8, 0.5]]), 0),
+        (np.array([[0.2], [0.8], [0.5]]), 1),
+    ],
+)
+def test_softmin1d_axis(scores, axis):
+    original = scores.copy()
+    expected = np.apply_along_axis(_softmin_reference, axis, scores)
+    result = softmin1d(scores, axis=axis)
+    assert result.shape == expected.shape
+    np.testing.assert_allclose(result, expected)
+    np.testing.assert_array_equal(scores, original)
+
+
+def test_softmin1d_temperature():
+    scores = np.array([[-1001.0, -1000.0], [2.0, 2.0]])
+    with np.errstate(over="raise"):
+        warm = softmin1d(scores, axis=1)
+        cold = softmin1d(scores, temperature=0.2, axis=1)
+    assert -1001.0 <= cold[0] < warm[0] <= -1000.0
+    assert cold[1] == warm[1] == 2.0
+
+
 def test_softmax():
     small_val = 0.004
     assert softmax(np.array([small_val])) == pytest.approx(1.0, abs=0.01)

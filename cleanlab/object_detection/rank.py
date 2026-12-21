@@ -513,7 +513,7 @@ def _get_valid_score(scores_arr: np.ndarray, temperature: float) -> float:
     """Given scores array, returns valid score (softmin) or 1. Checks validity of score."""
     scores_arr = scores_arr[~np.isnan(scores_arr)]
     if len(scores_arr) > 0:
-        valid_score = softmin1d(scores_arr, temperature=temperature)
+        valid_score = float(softmin1d(scores_arr, temperature=temperature))
     else:
         valid_score = 1.0
     return valid_score
