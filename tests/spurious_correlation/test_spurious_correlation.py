@@ -606,3 +606,18 @@ def test_get_info_spurious_correlations_check_skipped():
 
     spurious_correlations_info = lab.get_info("spurious_correlations")
     assert set(["correlations_df", "threshold"]) == set(list(spurious_correlations_info.keys()))
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        [0] * 9 + [1],
+        [1] * 9 + [0],
+    ],
+)
+def test_get_baseline_uses_majority_class_frequency(labels):
+    import pandas as pd
+    from cleanlab.datalab.internal.spurious_correlation import SpuriousCorrelations
+
+    data = pd.DataFrame({"x": range(len(labels))})
+    assert SpuriousCorrelations(data=data, labels=labels)._get_baseline() == pytest.approx(0.9)
