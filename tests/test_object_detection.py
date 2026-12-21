@@ -1028,3 +1028,17 @@ def test_calculate_areas_across_boxes():
 
     rectangles = np.array([[1, 1, 1, 1]])
     assert calculate_bounding_box_areas(rectangles) == 0
+
+
+def test_assert_valid_inputs_empty_and_negative_threshold():
+    from cleanlab.internal.object_detection_utils import assert_valid_inputs
+
+    with pytest.raises(ValueError, match="empty"):
+        assert_valid_inputs([], [])
+
+    with pytest.raises(ValueError, match="Threshold"):
+        assert_valid_inputs(
+            [{"bboxes": np.zeros((0, 4)), "labels": []}],
+            [[np.zeros((1, 5))]],
+            threshold=-0.1,
+        )
