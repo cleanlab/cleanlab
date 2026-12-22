@@ -53,7 +53,11 @@ def compute_py_inv_noise_matrix(ps, noise_matrix) -> Tuple[np.ndarray, np.ndarra
     # 'py' is p(true_labels=k) = noise_matrix^(-1) * p(labels=k)
     # because in *vector computation*: P(label=k|true_label=k) * p(true_label=k) = P(label=k)
     # The pseudo-inverse is used when noise_matrix is not invertible.
-    py = np.linalg.inv(noise_matrix).dot(ps)
+    try:
+        inv_noise_matrix = np.linalg.inv(noise_matrix)
+    except np.linalg.LinAlgError:
+        inv_noise_matrix = np.linalg.pinv(noise_matrix)
+    py = inv_noise_matrix.dot(ps)
 
     # No class should have probability 0, so we use .000001
     # Make sure valid probabilities that sum to 1.0
