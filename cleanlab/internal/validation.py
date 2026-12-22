@@ -67,7 +67,8 @@ def assert_valid_inputs(
         else:
             assert isinstance(y, list)
             assert all(isinstance(y_i, list) for y_i in y)
-            highest_class = max([max(y_i) for y_i in y if len(y_i) != 0]) + 1
+            non_empty_max = [max(y_i) for y_i in y if len(y_i) != 0]
+            highest_class = max(non_empty_max) + 1 if non_empty_max else 0
         if pred_probs.shape[1] < highest_class:
             raise ValueError(
                 f"pred_probs must have at least {highest_class} columns, based on the largest class index which appears in labels."
@@ -97,6 +98,8 @@ def assert_valid_class_labels(
         )
     if not np.equal(np.mod(y, 1), 0).all():  # check that labels are integers
         raise ValueError("Labels must be zero-indexed integers corresponding to class indices.")
+    if y.size == 0:
+        raise ValueError("Labels array cannot be empty.")
     if min(y) < 0:
         raise ValueError("Labels must be positive integers corresponding to class indices.")
 
