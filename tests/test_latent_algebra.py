@@ -123,3 +123,11 @@ def test_compute_py_method_marginal_true_labels_class_counts_none_error():
             py_method="marginal",
             true_labels_class_counts=None,
         )
+
+
+def test_compute_py_inv_noise_matrix_singular_uses_pseudoinverse():
+    singular_nm = np.array([[0.5, 0.5], [0.5, 0.5]])
+    ps = np.array([0.5, 0.5])
+    py, inv_nm = latent_algebra.compute_py_inv_noise_matrix(ps, singular_nm)
+    assert np.allclose(py, [0.5, 0.5])
+    assert inv_nm.shape == (2, 2)
