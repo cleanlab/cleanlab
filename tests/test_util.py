@@ -194,6 +194,10 @@ def test_normalized_entropy():
         get_normalized_entropy(np.array([[-1.0, 0.5]]))  # negative
         get_normalized_entropy(np.array([[2.0, 0.5]]))  # larger 1
 
+    # single-class pred_probs returns 0.0 without division-by-zero NaN
+    single_class = get_normalized_entropy(np.array([[1.0], [1.0]]))
+    assert np.allclose(single_class, np.array([0.0, 0.0]))
+
 
 def test_force_two_dimensions():
     # Test with 2D array

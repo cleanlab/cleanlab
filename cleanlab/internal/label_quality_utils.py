@@ -115,4 +115,6 @@ def get_normalized_entropy(
         pred_probs = np.clip(pred_probs, a_min=min_allowed_prob, a_max=None)
 
     # Note that dividing by log(num_classes) changes the base of the log which rescales entropy to 0-1 range
+    if num_classes <= 1:
+        return np.zeros(len(pred_probs), dtype=float)
     return -np.sum(xlogy(pred_probs, pred_probs), axis=1) / np.log(num_classes)
