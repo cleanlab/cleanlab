@@ -265,3 +265,11 @@ def test_all_identical_examples(N, method):
     else:
         # Residual method should give "imperfect" scores for the last ~quarter of examples, but not necessarily near 0
         assert np.all(scores[-cutoff_index:] < 1)
+
+
+def test_single_sample_regression_validation():
+    scores = get_label_quality_scores(
+        labels=[1.0], predictions=[1.5], method="residual"
+    )
+    assert scores.shape == (1,)
+    assert np.isclose(scores[0], np.exp(-0.5))

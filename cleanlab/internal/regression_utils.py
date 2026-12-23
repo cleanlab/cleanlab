@@ -88,8 +88,11 @@ def check_dimension_and_datatype(check_input: ArrayLike, text: str) -> np.ndarra
     if not check_input.size:
         raise ValueError(f"{text} cannot be empty array.")
 
-    # Remove axis with length one
-    check_input = np.squeeze(check_input)
+    # Remove extra singleton axes while preserving valid 1-D single-sample arrays
+    if check_input.ndim > 1:
+        check_input = np.squeeze(check_input)
+        if check_input.ndim == 0:
+            check_input = np.atleast_1d(check_input)
 
     # Check if input is 1-D
     if check_input.ndim != 1:
