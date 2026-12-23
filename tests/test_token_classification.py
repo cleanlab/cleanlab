@@ -71,6 +71,8 @@ def test_process_token():
     test_cases = [
         ("Cleanlab", [("C", "a")], "aleanlab"),
         ("Cleanlab", [("C", "a"), ("a", "C")], "aleCnlCb"),
+        ("Cleanlab", [], "Cleanlab"),
+        ("Cleanlab", [("", "x")], "Cleanlab"),
     ]
     for token, replacements, expected in test_cases:
         processed = process_token(token, replacements)
