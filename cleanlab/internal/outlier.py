@@ -103,6 +103,8 @@ def correct_precision_errors(
     elif metric == "minkowski":
         if p is None:
             raise ValueError("When metric is 'minkowski' you must specify the 'p' parameter")
+        if p <= 0:
+            raise ValueError("When metric is 'minkowski' the 'p' parameter must be positive")
         tolerance = (C * np.finfo(np.float64).eps) ** (1 / p)
     else:
         return scores
