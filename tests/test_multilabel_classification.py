@@ -780,3 +780,12 @@ class TestMultiLabel:
         assert not np.any(
             is_issue & labels_match
         ), "Examples with issues must have at least one label mismatch."
+
+
+def test_is_multilabel_constant_indicator_matrices():
+    from cleanlab.internal.multilabel_utils import _is_multilabel
+
+    assert _is_multilabel(np.zeros((3, 2), dtype=int)) is True
+    assert _is_multilabel(np.ones((3, 2), dtype=int)) is True
+    assert _is_multilabel(np.array([[0, 2], [1, 0]])) is False
+    assert _is_multilabel(np.zeros((3, 1), dtype=int)) is False
