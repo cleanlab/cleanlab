@@ -49,8 +49,10 @@ class ClassImbalanceIssueManager(IssueManager):
                 f"but got {type(labels)} instead."
             )
             raise TypeError(error_msg)
+        if labels.size == 0:
+            raise ValueError("Cannot check class imbalance with empty labels.")
         K = len(self.datalab.class_names)
-        class_probs = np.bincount(labels) / len(labels)
+        class_probs = np.bincount(labels, minlength=K) / len(labels)
         rarest_class_idx = int(np.argmin(class_probs))
         # solely one class is identified as rarest, ties go to class w smaller integer index
         scores = np.where(labels == rarest_class_idx, class_probs[rarest_class_idx], 1)

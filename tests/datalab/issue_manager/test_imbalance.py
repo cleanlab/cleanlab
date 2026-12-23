@@ -24,6 +24,19 @@ class TestClassImbalanceIssueManager:
 
         return manager
 
+    def test_find_issues_empty_labels(self, create_issue_manager):
+        issue_manager = create_issue_manager(np.array([], dtype=int))
+
+        with pytest.raises(ValueError, match="Cannot check class imbalance with empty labels"):
+            issue_manager.find_issues()
+
+    def test_find_issues_missing_tail_class(self, create_issue_manager):
+        issue_manager = create_issue_manager(np.array([0, 0, 1, 1]))
+        issue_manager.find_issues()
+
+        assert issue_manager.summary["score"][0] == 0.0
+        assert issue_manager.info["Rarest Class"] == 5
+
     def test_find_issues(self, create_issue_manager, labels):
         N = len(labels)
         issue_manager = create_issue_manager()
@@ -41,9 +54,9 @@ class TestClassImbalanceIssueManager:
         assert summary["issue_type"][0] == "class_imbalance"
         assert summary["score"][0] == pytest.approx(0.01, abs=0.01)
 
-    def test_find_issues_no_imbalance(self, labels, create_issue_manager):
+    def test_find_issues_no_imbalance(self, create_issue_manager):
+        labels = np.array([0, 0, 1, 2, 2])
         N = len(labels)
-        labels[0] = 0
         issue_manager = create_issue_manager(labels)
         issue_manager.find_issues()
         issues, summary = issue_manager.issues, issue_manager.summary
@@ -53,10 +66,10 @@ class TestClassImbalanceIssueManager:
         ), "Issue mask should be correct"
         scores = issues["class_imbalance_score"]
         expected_scores = np.ones_like(scores)
-        expected_scores[labels == 1] = 0.47  # Rare class proportion
+        expected_scores[labels == 1] = 0.2  # Rare class proportion
         np.testing.assert_allclose(scores, expected_scores, err_msg="Scores should be correct")
         assert summary["issue_type"][0] == "class_imbalance"
-        assert summary["score"][0] == pytest.approx(0.47, abs=0.01)
+        assert summary["score"][0] == pytest.approx(0.2)
 
     def test_find_issues_more_imbalance(self, lab, labels, create_issue_manager):
         K = lab.get_info("statistics")["num_classes"]
@@ -100,7 +113,7 @@ class TestClassImbalanceIssueManager:
         assert issue_manager.info["Rarest Class"] == 5
 
         # Without Imbalance
-        labels[0] = 0
+        labels = np.array([0, 0, 1, 2, 2])
         issue_manager = create_issue_manager(labels)
         issue_manager.find_issues()
         assert issue_manager.info["Rarest Class"] == "NA"
