@@ -124,7 +124,10 @@ def process_token(token: str, replace: List[Tuple[str, str]] = [("#", "")]) -> s
     >>> process_token("Cleanlab", replace)
     'aleCnlCb'
     """
-    replace_dict = {re.escape(k): v for (k, v) in replace}
+    non_empty_replace = [(k, v) for k, v in replace if k]
+    if not non_empty_replace:
+        return token
+    replace_dict = {re.escape(k): v for (k, v) in non_empty_replace}
     pattern = "|".join(replace_dict.keys())
     compiled_pattern = re.compile(pattern)
     replacement = lambda match: replace_dict[re.escape(match.group(0))]
