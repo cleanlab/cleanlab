@@ -701,3 +701,16 @@ def test_scores_for_identical_examples_across_rows(K):
             expected_score,
             err_msg=f"The calculated distances were {ood.params['knn'].kneighbors()}",
         )
+
+
+def test_correct_precision_errors_rejects_non_positive_p():
+    from cleanlab.internal.outlier import correct_precision_errors
+
+    with pytest.raises(ValueError, match="positive"):
+        correct_precision_errors(
+            np.array([0.5]), np.array([0.1]), metric="minkowski", p=0
+        )
+    with pytest.raises(ValueError, match="positive"):
+        correct_precision_errors(
+            np.array([0.5]), np.array([0.1]), metric="minkowski", p=-2
+        )
