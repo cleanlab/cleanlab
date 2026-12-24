@@ -63,6 +63,18 @@ class NearDuplicateIssueManager(IssueManager):
         )
 
         N = knn_graph.shape[0]
+        if N == 0 or knn_graph.data.size == 0:
+            self.near_duplicate_sets = [[] for _ in range(N)]
+            self.issues = pd.DataFrame(
+                {
+                    f"is_{self.issue_name}_issue": np.zeros(N, dtype=bool),
+                    self.issue_score_key: np.ones(N, dtype=np.float64),
+                }
+            )
+            self.summary = self.make_summary(score=1.0)
+            self.info = self.collect_info(knn_graph=knn_graph, median_nn_distance=EPSILON)
+            return
+
         nn_distances = knn_graph.data.reshape(N, -1)[:, 0]
         median_nn_distance = max(np.median(nn_distances), EPSILON)  # avoid threshold = 0
         self.near_duplicate_sets = self._neighbors_within_radius(
@@ -70,7 +82,11 @@ class NearDuplicateIssueManager(IssueManager):
         )
 
         # Flag every example in a near-duplicate set as a near-duplicate issue
-        all_near_duplicates = np.unique(np.concatenate(self.near_duplicate_sets))
+        all_near_duplicates = (
+            np.unique(np.concatenate(self.near_duplicate_sets)).astype(int)
+            if self.near_duplicate_sets
+            else np.array([], dtype=int)
+        )
         is_issue_column = np.zeros(N, dtype=bool)
         is_issue_column[all_near_duplicates] = True
         temperature = 1.0 / median_nn_distance
@@ -96,6 +112,8 @@ class NearDuplicateIssueManager(IssueManager):
         """
 
         N = knn_graph.shape[0]
+        if N == 0 or knn_graph.data.size == 0:
+            return [[] for _ in range(N)]
         distances = knn_graph.data.reshape(N, -1)
         # Create a mask for the threshold
         mask = distances < threshold * median
@@ -132,8 +150,12 @@ class NearDuplicateIssueManager(IssueManager):
         }
 
         N = knn_graph.shape[0]
-        dists = knn_graph.data.reshape(N, -1)[:, 0]
-        nn_ids = knn_graph.indices.reshape(N, -1)[:, 0]
+        if N == 0 or knn_graph.data.size == 0:
+            dists = np.empty(0, dtype=knn_graph.data.dtype)
+            nn_ids = np.empty(0, dtype=knn_graph.indices.dtype)
+        else:
+            dists = knn_graph.data.reshape(N, -1)[:, 0]
+            nn_ids = knn_graph.indices.reshape(N, -1)[:, 0]
 
         knn_info_dict = {
             "nearest_neighbor": nn_ids.tolist(),
