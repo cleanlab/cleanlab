@@ -194,3 +194,8 @@ class TestNullIssueManager:
         # 2. The rows that are marked as is_null_issue should ONLY be those rows which are 100% null values.
         all_rows_are_null = np.all(np.isnan(embeddings), axis=1)
         assert np.all(issues_sort["is_null_issue"] == all_rows_are_null)
+
+    def test_zero_column_features_avoids_nan_division(self):
+        is_null_issue, scores, _ = NullIssueManager._calculate_null_issues(np.empty((3, 0)))
+        assert np.array_equal(is_null_issue, np.array([True, True, True]))
+        assert np.allclose(scores, np.array([1.0, 1.0, 1.0]))

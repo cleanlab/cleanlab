@@ -42,6 +42,10 @@ class NullIssueManager(IssueManager):
         cols = features.shape[1]
         null_tracker = pd.isna(features)
         non_null_count = cols - null_tracker.sum(axis=1)
+        if cols == 0:
+            scores = np.ones(features.shape[0], dtype=np.float64)
+            is_null_issue = np.ones(features.shape[0], dtype=bool)
+            return is_null_issue, scores, null_tracker
         scores = non_null_count / cols
         is_null_issue = non_null_count == 0
         return is_null_issue, scores, null_tracker
