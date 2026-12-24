@@ -102,9 +102,11 @@ class MultiLabelPredProbs(ModelOutput):
         pred_probs = self.data
         if pred_probs.ndim != 2:
             raise ValueError(
-                f"Expected pred_probs to be a 2D array for multi-label classification,"
-                " but got {pred_probs.ndim}D array instead."
+                "Expected pred_probs to be a 2D array for multi-label classification,"
+                f" but got {pred_probs.ndim}D array instead."
             )
+        if pred_probs.size == 0:
+            raise ValueError("Expected pred_probs to be non-empty.")
         if not np.all((pred_probs >= 0) & (pred_probs <= 1)):
             incorrect_range = (np.min(pred_probs), np.max(pred_probs))
             raise ValueError(
