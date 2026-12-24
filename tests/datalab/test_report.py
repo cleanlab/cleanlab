@@ -235,3 +235,10 @@ class TestReporter:
 
         reporter.show_summary_score = False
         assert reporter._write_summary(self.summary) == expected_output
+
+    def test_get_report_empty_issue_summary_returns_empty_report(self, reporter, data_issues, monkeypatch):
+        empty_summary = pd.DataFrame(columns=["issue_type", "score", "num_issues"])
+        monkeypatch.setattr(data_issues, "issue_summary", empty_summary)
+        reporter = Reporter(data_issues=data_issues, task=Task.CLASSIFICATION)
+        report = reporter.get_report(num_examples=3)
+        assert report.startswith("No issues found in the data.")
