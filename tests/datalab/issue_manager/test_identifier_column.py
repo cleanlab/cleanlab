@@ -136,3 +136,12 @@ class TestIdentifierColumnIssueManager:
         assert np.array_equal(
             issue_manager.issues[issue_manager.issue_score_key], expected_is_identifier_column
         )
+
+    def test_find_issues_empty_dict_and_empty_columns(self, issue_manager):
+        issue_manager.find_issues({})
+        assert issue_manager.issues.empty
+        assert issue_manager.info["num_identifier_columns"] == 0
+
+        issue_manager.find_issues({"a": []})
+        assert issue_manager.issues.empty
+        assert issue_manager.info["num_identifier_columns"] == 0
