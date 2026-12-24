@@ -256,3 +256,16 @@ class TestNearDuplicateSets:
                 assert all(
                     flagged_in_set
                 ), f"Example {i} is flagged as near_duplicate but some examples in its near_duplicate_set are not flagged"
+
+    def test_find_issues_handles_zero_row_knn_graph(self, lab, monkeypatch):
+        from scipy.sparse import csr_matrix
+
+        manager = NearDuplicateIssueManager(datalab=lab, metric="euclidean", k=2)
+        empty_graph = csr_matrix((0, 0), dtype=np.float64)
+        monkeypatch.setattr(
+            "cleanlab.datalab.internal.issue_manager.duplicate.set_knn_graph",
+            lambda **kwargs: (empty_graph, "euclidean", None),
+        )
+        manager.find_issues(features=np.empty((0, 2)))
+        assert manager.issues.empty
+        assert manager.near_duplicate_sets == []
