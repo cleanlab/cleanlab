@@ -107,7 +107,8 @@ class Reporter:
         report_str = ""
         issue_summary = self.data_issues.issue_summary
         should_return_empty_report = not (
-            self.show_all_issues or issue_summary.empty or issue_summary["num_issues"].sum() > 0
+            self.show_all_issues
+            or (not issue_summary.empty and issue_summary["num_issues"].sum() > 0)
         )
 
         if should_return_empty_report:
