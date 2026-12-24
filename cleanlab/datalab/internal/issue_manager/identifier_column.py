@@ -74,7 +74,7 @@ class IdentifierColumnIssueManager(IssueManager):
         elif isinstance(features, dict):
             result = []
             for value in features.values():
-                if isinstance(value[0], str):
+                if len(value) > 0 and isinstance(value[0], str):
                     arr = np.array(value).astype(str)
                 else:
                     arr = np.array(value)
@@ -115,7 +115,10 @@ class IdentifierColumnIssueManager(IssueManager):
         identifier_column_indices = np.where(is_identifier_column)
         # this issue does not reflect rows at all so we set the score to 1.0 for all rows in the issue attribute
         # and set the is_identifier_column_issue to False
-        num_rows = processed_features[0].size
+        if len(processed_features) == 0:
+            num_rows = features.shape[0] if isinstance(features, np.ndarray) else 0
+        else:
+            num_rows = processed_features[0].size
         self.issues = pd.DataFrame(
             {
                 f"is_{self.issue_name}_issue": False,
