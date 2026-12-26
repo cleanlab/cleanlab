@@ -6,8 +6,10 @@ import inspect
 
 import numpy as np
 import pandas as pd
+import sklearn
 from scipy.sparse import csr_matrix
 from sklearn.cluster import DBSCAN
+from sklearn.utils.fixes import parse_version
 
 from cleanlab.datalab.internal.issue_manager import IssueManager
 from cleanlab.datalab.internal.issue_manager.knn_graph_helpers import set_knn_graph
@@ -149,10 +151,11 @@ class UnderperformingGroupIssueManager(IssueManager):
         }
         dbscan_params["metric"] = "precomputed"
         clusterer = DBSCAN(**dbscan_params)
-        cluster_ids = clusterer.fit_predict(
-            knn_graph.copy()
-        )  # Copy to avoid modification by DBSCAN
-        return cluster_ids
+        # Since scikit-learn 1.4, DBSCAN copies sparse precomputed distances before
+        # setting the diagonal. Older versions would modify Datalab's cached graph.
+        if parse_version(sklearn.__version__) < parse_version("1.4"):
+            knn_graph = knn_graph.copy()
+        return clusterer.fit_predict(knn_graph)
 
     def filter_cluster_ids(self, cluster_ids: npt.NDArray[np.int_]) -> npt.NDArray[np.int_]:
         """Remove outlier clusters and return IDs of clusters with at least `self.min_cluster_samples` number of datapoints.
