@@ -69,3 +69,10 @@ class TestSoftmax:
     def test_special_values(self, input_arr, expected_output):
         output = softmax(input_arr)
         assert np.allclose(output, expected_output)
+
+    @pytest.mark.parametrize("shift", [False, True])
+    def test_empty_input(self, shift):
+        empty = np.empty((0, 3), dtype=float)
+        out = softmax(empty, axis=1, shift=shift)
+        assert out.shape == (0, 3)
+        assert out.size == 0

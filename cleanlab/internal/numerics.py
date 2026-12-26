@@ -32,6 +32,9 @@ def softmax(
     np.ndarray
         Softmax function applied to the input array.
     """
+    x = np.asarray(x, dtype=float)
+    if x.size == 0:
+        return x.copy()
     x = x / max(temperature, EPSILON)
     if shift:
         x = x - np.max(x, axis=axis, keepdims=True)
