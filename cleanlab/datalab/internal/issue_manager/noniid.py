@@ -50,6 +50,11 @@ def simplified_kolmogorov_smirnov_test(
     largest absolute difference between the two ECDFs.
     """
 
+    if neighbor_histogram.size == 0 or non_neighbor_histogram.size == 0:
+        if neighbor_histogram.shape != non_neighbor_histogram.shape:
+            raise ValueError("Histograms must have the same length.")
+        return 0.0
+
     neighbor_cdf = np.cumsum(neighbor_histogram)
     non_neighbor_cdf = np.cumsum(non_neighbor_histogram)
 

@@ -53,6 +53,12 @@ def test_simplified_kolmogorov_smirnov_test(
     np.testing.assert_almost_equal(statistic, expected_statistic)
 
 
+def test_simplified_kolmogorov_smirnov_test_empty_histograms():
+    assert simplified_kolmogorov_smirnov_test(np.array([]), np.array([])) == 0.0
+    with pytest.raises(ValueError, match="same length"):
+        simplified_kolmogorov_smirnov_test(np.array([]), np.array([1.0]))
+
+
 class TestNonIIDIssueManager:
     @pytest.fixture
     def embeddings(self, lab):
