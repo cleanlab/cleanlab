@@ -1,11 +1,15 @@
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 import pandas as pd
 import scipy.sparse as sp
+import sklearn
 
 from cleanlab.datalab.internal.issue_manager.underperforming_group import (
     UnderperformingGroupIssueManager,
 )
+from sklearn.cluster import DBSCAN
 from sklearn.datasets import make_blobs, load_iris
 
 SEED = 42
@@ -216,14 +220,26 @@ class TestUnderperformingGroupIssueManager:
         issue_manager.find_issues(features=features, pred_probs=pred_probs)
         assert np.sum(issue_manager.issues["is_underperforming_group_issue"]) == 48
 
-    def test_knn_graph_change(self, issue_manager):
-        dist_matrix = np.random.randint(1, 5, size=(10, 10))
-        np.fill_diagonal(dist_matrix, 0)  # Make diagonal 0 to mimic distance matrix
-        knn_graph = sp.csr_matrix(dist_matrix)
-        nnz_before_clustering = knn_graph.nnz
-        issue_manager.perform_clustering(knn_graph)
-        nnz_after_clustering = knn_graph.nnz
-        assert nnz_before_clustering == nnz_after_clustering
+    def test_clustering_preserves_knn_graph(self, issue_manager):
+        knn_graph = sp.csr_matrix(np.ones((5, 5)) - np.eye(5))
+        original = knn_graph.copy()
+        cluster_ids = issue_manager.perform_clustering(knn_graph)
+
+        np.testing.assert_array_equal(cluster_ids, np.zeros(5, dtype=int))
+        # Explicit zeros added to the diagonal would be invisible in a dense comparison.
+        np.testing.assert_array_equal(knn_graph.indptr, original.indptr)
+        np.testing.assert_array_equal(knn_graph.indices, original.indices)
+        np.testing.assert_array_equal(knn_graph.data, original.data)
+
+    @pytest.mark.parametrize("version, reuse_graph", [("1.3.2", False), ("1.4.0", True)])
+    def test_clustering_copies_graph_only_for_older_sklearn(
+        self, issue_manager, monkeypatch, version, reuse_graph
+    ):
+        monkeypatch.setattr(sklearn, "__version__", version)
+        knn_graph = sp.csr_matrix([[0, 1], [1, 0]])
+        with patch.object(DBSCAN, "fit_predict") as fit_predict:
+            issue_manager.perform_clustering(knn_graph)
+        assert (fit_predict.call_args.args[0] is knn_graph) == reuse_graph
 
     def test_report(self, issue_manager, make_data):
         data = make_data()
