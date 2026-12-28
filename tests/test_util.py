@@ -3,6 +3,7 @@ from collections import namedtuple
 
 from cleanlab.internal import util
 import numpy as np
+import pandas as pd
 import pytest
 
 from cleanlab.internal.label_quality_utils import get_normalized_entropy
@@ -193,6 +194,17 @@ def test_normalized_entropy():
     with pytest.raises(ValueError):
         get_normalized_entropy(np.array([[-1.0, 0.5]]))  # negative
         get_normalized_entropy(np.array([[2.0, 0.5]]))  # larger 1
+
+
+@pytest.mark.parametrize("container", [pd.Series, pd.DataFrame])
+def test_append_extra_datapoint_pandas(container):
+    train = container([10, 20], index=[2, 4])
+    holdout = container([30, 40], index=[1, 3])
+
+    # Position 1 is the row labeled 3, not the row labeled 1.
+    result = util.append_extra_datapoint(train, holdout, index=1)
+
+    assert result.equals(container([10, 20, 40]))
 
 
 def test_force_two_dimensions():
