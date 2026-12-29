@@ -211,3 +211,20 @@ def test_force_two_dimensions():
 
     # Test with None input
     assert util.force_two_dimensions(None) is None, "None input should return None."
+
+
+def test_csr_vstack_and_append_extra_datapoint_sparse():
+    from scipy import sparse
+
+    a = sparse.csr_matrix(np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0]]))
+    b = sparse.csr_matrix(np.array([[0.0, 4.0, 0.0]]))
+    expected = np.array([[1.0, 0.0, 2.0], [0.0, 3.0, 0.0], [0.0, 4.0, 0.0]])
+
+    result = util.csr_vstack(a.copy(), b)
+    assert result.shape == (3, 3)
+    assert result.indptr[-1] == result.nnz == len(result.data)
+    assert np.array_equal(result.toarray(), expected)
+
+    appended = util.append_extra_datapoint(a.copy(), b, 0)
+    assert appended.shape == (3, 3)
+    assert np.array_equal(appended.toarray(), expected)
