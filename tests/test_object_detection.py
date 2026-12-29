@@ -364,6 +364,41 @@ def test_similarity_matrix():
     assert (similarity_matrix.flatten() >= 0).all() and (similarity_matrix.flatten() <= 1).all()
 
 
+def test_similarity_matrices_computed_once_per_image(monkeypatch):
+    from cleanlab.object_detection import rank
+
+    calls = []
+    original = rank._get_overlap_matrix
+
+    def count_overlaps(*args):
+        calls.append(1)
+        return original(*args)
+
+    monkeypatch.setattr(rank, "_get_overlap_matrix", count_overlaps)
+    label = {"bboxes": np.array([[0, 0, 10, 10]]), "labels": np.array([0])}
+    boxes = [np.array([[0, 0, 10, 10, 0.9]]), np.array([[5, 0, 15, 10, 0.8]])]
+    inputs = _get_valid_inputs_for_compute_scores(1.0, [label, label], [[b] for b in boxes])
+    assert len(calls) == 2
+    for item in inputs:
+        assert item["min_possible_similarity"] == pytest.approx(1 / 3)
+
+
+def test_no_positive_similarity_matches_batch_fallback():
+    label = {"bboxes": np.array([[0, 0, 10, 10]]), "labels": np.array([0])}
+    prediction = [np.array([[20, 20, 30, 30, 0.9]])]
+    item = _get_valid_inputs_for_compute_scores_per_image(
+        alpha=1.0, label=label, prediction=prediction
+    )
+    assert item["min_possible_similarity"] == 1.0
+    cached = np.array([[0.25]])
+    reused = _get_valid_inputs_for_compute_scores_per_image(
+        alpha=1.0, label=label, prediction=prediction, iou_matrix=cached
+    )
+    assert reused["iou_matrix"] is cached
+    assert reused["min_possible_similarity"] == 0.25
+    assert _get_valid_inputs_for_compute_scores(1.0, [], []) == []
+
+
 def test_compute_label_quality_scores():
     scores = _compute_label_quality_scores(labels, predictions)
     scores_with_threshold = _compute_label_quality_scores(labels, predictions, threshold=0.99)

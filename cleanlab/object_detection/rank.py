@@ -404,27 +404,6 @@ def _get_dist_matrix(bb1_list: np.ndarray, bb2_list: np.ndarray) -> np.ndarray:
     return wd
 
 
-def _get_min_possible_similarity(
-    alpha: float,
-    predictions,
-    labels: List[Dict[str, Any]],
-) -> float:
-    """Gets the min possible similarity score between two bounding boxes out of all images."""
-    min_possible_similarity = 1.0
-    for prediction, label in zip(predictions, labels):
-        lab_bboxes, lab_labels = _separate_label(label)
-        pred_bboxes, pred_labels, _ = _separate_prediction(prediction)
-        iou_matrix = _get_overlap_matrix(lab_bboxes, pred_bboxes)
-        dist_matrix = 1 - _get_dist_matrix(lab_bboxes, pred_bboxes)
-        similarity_matrix = iou_matrix * alpha + (1 - alpha) * (1 - dist_matrix)
-        non_zero_similarity_matrix = similarity_matrix[np.nonzero(similarity_matrix)]
-        min_image_similarity = (
-            1.0 if 0 in non_zero_similarity_matrix.shape else np.min(non_zero_similarity_matrix)
-        )
-        min_possible_similarity = np.min([min_possible_similarity, min_image_similarity])
-    return min_possible_similarity
-
-
 def _get_valid_inputs_for_compute_scores_per_image(
     alpha: float,
     *,
@@ -454,19 +433,18 @@ def _get_valid_inputs_for_compute_scores_per_image(
             )
         pred_bboxes, pred_labels, pred_label_probs = _separate_prediction(prediction)
 
-    if similarity_matrix is None:
-        iou_matrix = _get_overlap_matrix(lab_bboxes, pred_bboxes)
-        dist_matrix = 1 - _get_dist_matrix(lab_bboxes, pred_bboxes)
-        similarity_matrix = iou_matrix * alpha + (1 - alpha) * (1 - dist_matrix)
-
     if iou_matrix is None:
         iou_matrix = _get_overlap_matrix(lab_bboxes, pred_bboxes)
 
+    if similarity_matrix is None:
+        dist_matrix = 1 - _get_dist_matrix(lab_bboxes, pred_bboxes)
+        similarity_matrix = iou_matrix * alpha + (1 - alpha) * (1 - dist_matrix)
+
     if min_possible_similarity is None:
-        min_possible_similarity = (
-            1.0
-            if 0 in similarity_matrix.shape
-            else np.min(similarity_matrix[np.nonzero(similarity_matrix)])
+        # Empty images and images with no positive overlap should not lower
+        # the dataset minimum. Similarity scores are bounded above by one.
+        min_possible_similarity = np.min(
+            similarity_matrix, where=similarity_matrix != 0, initial=1.0
         )
 
     auxiliary_input_dict: AuxiliaryTypesDict = {
@@ -493,18 +471,20 @@ def _get_valid_inputs_for_compute_scores(
         raise ValueError(
             f"Predictions and labels can not be None. Both are needed to get valid inputs."
         )
-    min_possible_similarity = _get_min_possible_similarity(alpha, predictions, labels)
-
     auxiliary_inputs = []
-
+    min_possible_similarity = 1.0
     for prediction, label in zip(predictions, labels):
         auxiliary_input_dict = _get_valid_inputs_for_compute_scores_per_image(
-            alpha=alpha,
-            label=label,
-            prediction=prediction,
-            min_possible_similarity=min_possible_similarity,
+            alpha=alpha, label=label, prediction=prediction
+        )
+        min_possible_similarity = np.minimum(
+            min_possible_similarity, auxiliary_input_dict["min_possible_similarity"]
         )
         auxiliary_inputs.append(auxiliary_input_dict)
+
+    # All images use the dataset minimum, including those seen before it.
+    for inputs in auxiliary_inputs:
+        inputs["min_possible_similarity"] = min_possible_similarity
 
     return auxiliary_inputs
 
