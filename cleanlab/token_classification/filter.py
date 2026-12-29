@@ -4,6 +4,9 @@ Methods to find label issues in token classification datasets (text data), where
 The underlying algorithms are described in `this paper <https://arxiv.org/abs/2210.03920>`_.
 """
 
+from bisect import bisect_right
+from itertools import accumulate
+
 import numpy as np
 from typing import List, Tuple
 import warnings
@@ -76,7 +79,8 @@ def find_label_issues(
     [(1, 1)]
     """
     labels_flatten = [l for label in labels for l in label]
-    pred_probs_flatten = np.array([pred for pred_prob in pred_probs for pred in pred_prob])
+    rows = [probs for probs in pred_probs if len(probs)]
+    pred_probs_flatten = np.concatenate(rows) if rows else np.array([])
 
     if low_memory:
         for arg_name, _ in kwargs.items():
@@ -93,9 +97,11 @@ def find_label_issues(
             **kwargs,
         )
 
-    lengths = [len(label) for label in labels]
-    mapping = [[(i, j) for j in range(length)] for i, length in enumerate(lengths)]
-    mapping_flatten = [index for indicies in mapping for index in indicies]
-
-    issues = [mapping_flatten[issue] for issue in issues_main]
+    # Locate only the flagged tokens. Empty sentences share a start with the next one.
+    starts = list(accumulate(map(len, labels), initial=0))
+    issues = []
+    for index in issues_main:
+        token = int(index)
+        sentence = bisect_right(starts, token) - 1
+        issues.append((sentence, token - starts[sentence]))
     return issues
