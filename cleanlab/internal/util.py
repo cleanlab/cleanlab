@@ -483,9 +483,13 @@ def csr_vstack(a, b) -> DatasetLike:
     """Takes in 2 csr_matrices and appends the second one to the bottom of the first one.
     Alternative to scipy.sparse.vstack. Returns a sparse matrix.
     """
+    # Capture a.nnz before extending a.data/a.indices: afterwards a.nnz
+    # already includes b's entries, which would offset b's indptr too far
+    # and produce a corrupt CSR matrix (last indptr > len(data)).
+    a_nnz = a.nnz
     a.data = np.hstack((a.data, b.data))
     a.indices = np.hstack((a.indices, b.indices))
-    a.indptr = np.hstack((a.indptr, (b.indptr + a.nnz)[1:]))
+    a.indptr = np.hstack((a.indptr, (b.indptr + a_nnz)[1:]))
     a._shape = (a.shape[0] + b.shape[0], b.shape[1])
     return a
 
