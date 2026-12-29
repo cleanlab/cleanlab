@@ -234,6 +234,22 @@ def test_find_label_issues(test_labels):
     assert float(intersection) / union > 0.95
 
 
+@pytest.mark.parametrize("low_memory", [False, True])
+def test_find_label_issues_across_empty_sentences(monkeypatch, low_memory):
+    labels = [[], [0, 1], [], [], [1, 0, 1], []]
+    probs = [np.eye(2)[sentence] for sentence in labels]
+
+    def ranked_indices(flat_labels, flat_probs, **kwargs):
+        assert flat_labels == [0, 1, 1, 0, 1]
+        np.testing.assert_array_equal(flat_probs, np.eye(2)[flat_labels])
+        return np.array([4, 0, 2, 1])
+
+    target = "find_label_issues_batched" if low_memory else "find_label_issues_main"
+    monkeypatch.setattr("cleanlab.token_classification.filter." + target, ranked_indices)
+    issues = find_label_issues(labels, probs, low_memory=low_memory)
+    assert issues == [(4, 2), (1, 0), (4, 0), (1, 1)]
+
+
 def test_softmin_sentence_score():
     token_scores = [[0.9, 0.6], [0.0, 0.8, 0.8], [0.8]]
     sentence_scores = _softmin_sentence_score(token_scores)
