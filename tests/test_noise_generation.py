@@ -255,3 +255,21 @@ def test_max_iter():
         max_iter=0,
     )
     assert nm2 is None
+
+
+def test_generate_noisy_labels_with_missing_class():
+    # Class 1 is absent from true_labels, but present in the noise matrix.
+    # py must still have one entry per class so it broadcasts over columns.
+    np.random.seed(0)
+    true_labels = np.array([0] * 50 + [2] * 50)
+    noise_matrix = np.array(
+        [
+            [0.8, 0.1, 0.0],
+            [0.2, 0.8, 0.5],
+            [0.0, 0.1, 0.5],
+        ]
+    )
+    noisy_labels = noise_generation.generate_noisy_labels(true_labels, noise_matrix)
+    assert len(noisy_labels) == len(true_labels)
+    # 10 of the class-0 examples flip to class 1, 25 of the class-2 ones do.
+    assert np.bincount(noisy_labels, minlength=3).tolist() == [40, 35, 25]
