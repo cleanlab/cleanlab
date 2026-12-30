@@ -142,7 +142,7 @@ def generate_noisy_labels(true_labels, noise_matrix) -> np.ndarray:
     K = len(noise_matrix)
 
     # Compute p(true_label=k)
-    py = value_counts(true_labels) / float(len(true_labels))
+    py = value_counts(true_labels, num_classes=K) / float(len(true_labels))
 
     # Counts of pairs (labels, y)
     count_joint = (noise_matrix * py * len(true_labels)).astype(int)
