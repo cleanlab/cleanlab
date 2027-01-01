@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 def num_neighbors_in_knn_graph(knn_graph: csr_matrix) -> int:
     """Calculate the number of neighbors per row in a knn graph."""
+    if knn_graph.shape[0] == 0:
+        return 0
     return knn_graph.nnz // knn_graph.shape[0]
 
 
