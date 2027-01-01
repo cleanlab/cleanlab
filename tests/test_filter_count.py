@@ -18,6 +18,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import cross_val_predict
 from tempfile import mkdtemp
 import os.path as path
+import multiprocessing
+from types import SimpleNamespace
 
 
 def make_data(
@@ -1095,6 +1097,20 @@ def test_missing_classes():
         "predicted_neq_given",
     ]:
         assert all(filter.find_label_issues(labels, pred_probs, filter_by=fb) == issues)
+
+
+def test_find_label_issues_with_spawn_on_linux(monkeypatch):
+    # Exercise Linux with real spawn workers without setting the global start method.
+    monkeypatch.setattr(filter, "multiprocessing", multiprocessing.get_context("spawn"))
+    monkeypatch.setattr(filter, "platform", SimpleNamespace(system=lambda: "Linux"))
+    labels = np.array([0, 0, 0, 1, 1, 1])
+    pred_probs = np.array(
+        [[0.99, 0.01], [0.01, 0.99], [0.97, 0.03], [0.04, 0.96], [0.02, 0.98], [0.98, 0.02]]
+    )
+
+    issues = filter.find_label_issues(labels, pred_probs, n_jobs=2, filter_by="both")
+
+    np.testing.assert_array_equal(issues, [False, True, False, False, False, True])
 
 
 @pytest.mark.filterwarnings("ignore:WARNING!")

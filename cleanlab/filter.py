@@ -83,9 +83,6 @@ def find_label_issues(
     The number of indices returned as issues is controlled by `frac_noise`: reduce its
     value to identify fewer label issues. If you aren't sure, leave this set to 1.0.
 
-    Tip: if you encounter the error "pred_probs is not defined", try setting
-    ``n_jobs=1``.
-
     Parameters
     ----------
     labels : np.ndarray or list
@@ -355,14 +352,12 @@ def find_label_issues(
             np.fill_diagonal(tmp, label_counts - num_to_remove_per_class)
             prune_count_matrix = round_preserving_row_totals(tmp)
 
-        # Prepare multiprocessing shared data
-        # On Linux with Python <3.14, multiprocessing is started with fork,
-        # so data can be shared with global variables + COW
-        # On Window/macOS, processes are started with spawn,
-        # so data will need to be pickled to the subprocesses through input args
-        # In Python 3.14+, global variable sharing is no longer reliable even on Linux
+        # Only forked workers inherit the parent's globals. With spawn or
+        # forkserver, pass each class's data explicitly, even on Linux.
         chunksize = max(1, K // n_jobs)
-        use_global_vars = n_jobs == 1 or (os_name == "Linux" and sys.version_info < (3, 14))
+        use_global_vars = n_jobs == 1 or (
+            os_name == "Linux" and multiprocessing.get_start_method() == "fork"
+        )
         if use_global_vars:
             global pred_probs_by_class, prune_count_matrix_cols
             pred_probs_by_class = {k: pred_probs[labels == k] for k in range(K)}
