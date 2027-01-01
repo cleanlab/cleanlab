@@ -58,6 +58,11 @@ def test_pu_f1():
     assert abs(util.estimate_pu_f1(s, p) - 1) < 1e-4
 
 
+def test_pu_f1_zero_positives():
+    assert np.isnan(util.estimate_pu_f1([0, 0, 0], [0.1, 0.2, 0.3]))
+    assert np.isnan(util.estimate_pu_f1([], []))
+
+
 def test_value_counts_str():
     r = util.value_counts(["a", "b", "a"])
     assert all(np.array([2, 1]) - r < 1e-4)

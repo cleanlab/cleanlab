@@ -263,9 +263,13 @@ def estimate_pu_f1(s, prob_s_eq_1) -> float:
     ------
     Claesen's estimate for f1 in the pulearning setting."""
 
+    if len(s) == 0:
+        return np.nan
     pred = np.asarray(prob_s_eq_1) >= 0.5
     true_positives = sum((np.asarray(s) == 1) & (np.asarray(pred) == 1))
     all_positives = sum(s)
+    if all_positives == 0:
+        return np.nan
     recall = true_positives / float(all_positives)
     frac_positive = sum(pred) / float(len(s))
     return recall**2 / (2.0 * frac_positive) if frac_positive != 0 else np.nan
