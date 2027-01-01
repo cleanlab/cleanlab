@@ -288,3 +288,13 @@ class TestSetKNNGraph:
         assert result_knn == None
         assert result_metric == "euclidean"
         np.testing.assert_array_equal(result_graph.toarray(), small_knn_graph.toarray())
+
+
+def test_num_neighbors_empty_knn_graph():
+    from scipy.sparse import csr_matrix
+
+    from cleanlab.datalab.internal.issue_manager.knn_graph_helpers import (
+        num_neighbors_in_knn_graph,
+    )
+
+    assert num_neighbors_in_knn_graph(csr_matrix((0, 0))) == 0
