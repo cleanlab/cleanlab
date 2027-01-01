@@ -98,7 +98,8 @@ def clip_values(x, low=0.0, high=1.0, new_sum: Optional[float] = None) -> np.nda
     x : np.ndarray
         A list of clipped values, summing to the same sum as x."""
 
-    if len(x.shape) > 1:
+    x = np.asarray(x, dtype=float)
+    if x.ndim > 1:
         raise TypeError(
             f"only size-1 arrays can be converted to Python scalars but 'x' had shape {x.shape}"
         )
